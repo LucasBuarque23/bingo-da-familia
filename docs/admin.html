@@ -158,7 +158,7 @@ function mostrarFicha(ranking) {
   $('fichaSituacao').textContent = [situacao(j), ...alertas(j)].join('. ');
   $('fichaSemNoticia').hidden = !!j.marcas;
   $('fichaCartela').replaceChildren(...j.cartela.map((n) => {
-    if (n === null) return el('span', 'livre', 'Livre');
+    if (!n) return el('span', 'livre', 'Livre');
     const saiu = !j.precisa.includes(n);
     // Sem notícia do celular, mostra só o sorteio oficial.
     const marcou = j.marcas ? j.marcas.includes(n) : saiu;
