@@ -74,6 +74,11 @@
 
 <footer class="rodape">Feito com <span role="img" aria-label="amor">♥︎</span> por Vitória e Lucas</footer>
 
+<dialog id="globo" aria-live="assertive">
+  <div class="aro"><b id="rolando"></b></div>
+  <p id="globoTexto"></p>
+</dialog>
+
 <dialog id="confirmar" aria-labelledby="tituloNova">
   <h2 id="tituloNova">Começar uma nova rodada?</h2>
   <ul>
@@ -134,7 +139,6 @@ let estado = null;
 let bingo = null; // nome, tema e logo
 let ocupado = false;
 let aberta = null; // id da ficha aberta
-let girando = false; // pausa curta: um toque duplo não sorteia duas pedras
 
 async function carregarVisual() {
   bingo = await rpc('ver_bingo', { p_slug: slug });
@@ -193,7 +197,7 @@ function mostrar() {
   $('desfazer').textContent = ultima ? `Desfazer a pedra ${ultima}` : 'Desfazer';
   $('desfazer').disabled = !ultima || ocupado;
 
-  $('sortear').disabled = ocupado || girando || pedras.length >= validas.length;
+  $('sortear').disabled = ocupado || $('globo').open || pedras.length >= validas.length;
 
   if (!$('grade').children.length) $('grade').append(...validas.map((n) => {
     const b = document.createElement('button');
@@ -243,7 +247,7 @@ function mostrar() {
   const texto = !nomes ? '' : primeiros.length === 1 ? `BINGO! ${nomes}`
     : `EMPATE! ${primeiros.length} fecharam na pedra ${estado.pedras[primeiros[0].bingoNa - 1]}: ${nomes}`;
   $('bingo').hidden = !texto;
-  if ($('bingo').textContent !== texto) {
+  if (!$('globo').open && $('bingo').textContent !== texto) {
     $('bingo').textContent = texto;
     if (texto) window.festa?.();
   }
@@ -299,12 +303,31 @@ $('form').onsubmit = async (ev) => {
   botao.disabled = false;
   mostrar();
 };
+const pausa = (ms) => new Promise((ok) => setTimeout(ok, ms));
+$('globo').oncancel = (ev) => ev.preventDefault(); // Esc não interrompe o sorteio
 $('sortear').onclick = async () => {
   const pedra = sortear(estado.pedras);
-  if (!pedra || ocupado || girando) return;
-  girando = true;
+  if (!pedra || ocupado || $('globo').open) return;
+  const parado = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  $('globo').className = 'girando';
+  $('globoTexto').textContent = 'Sorteando…';
+  $('globo').showModal();
+  // Os números piscando são só efeito: a pedra já foi escolhida por sortear().
+  for (let espera = 60; !parado && espera < 260; espera *= 1.08) {
+    $('rolando').textContent = sortear(estado.pedras);
+    await pausa(espera);
+  }
+  $('rolando').textContent = '?';
   await comandar('registrar', { p_pedra: pedra });
-  setTimeout(() => { girando = false; mostrar(); }, 1500);
+  // Só mostra o número depois que o servidor confirmou.
+  if (estado?.pedras.includes(pedra)) {
+    $('rolando').textContent = pedra;
+    $('globo').className = 'saiu';
+    $('globoTexto').textContent = `Saiu a pedra ${pedra}!`;
+    await pausa(1600);
+  }
+  $('globo').close();
+  mostrar();
 };
 $('desfazer').onclick = () => comandar('desfazer', { p_pedra: estado.pedras.at(-1) });
 $('nova').onclick = () => $('confirmar').showModal();

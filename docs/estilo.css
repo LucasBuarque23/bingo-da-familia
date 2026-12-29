@@ -352,3 +352,19 @@ dialog form { display: grid; gap: 14px; margin-top: 14px; }
 [data-tema='padrao'] .festa .folha { background: #2f6f4f; }
 
 .sorteio { width: 100%; margin-bottom: 18px; min-height: 62px; font-size: 22px; }
+
+#globo { text-align: center; }
+#globo .aro { position: relative; display: grid; place-items: center; width: 230px; height: 230px; margin: 4px auto 14px; }
+#globo .aro::before { content: ''; position: absolute; inset: 0; border-radius: 50%;
+  background: conic-gradient(var(--vermelho), var(--ouro), var(--verde), var(--gelo), var(--vermelho));
+  mask: radial-gradient(closest-side, transparent 80%, #000 81%); }
+#globo b { display: grid; place-items: center; width: 160px; height: 160px; border-radius: 50%; color: #fff; font: 400 84px/1 var(--titulo);
+  background: radial-gradient(circle at 32% 24%, #fff6 0 9%, transparent 10%), var(--vermelho); }
+#globoTexto { font: 400 26px/1.3 var(--titulo); }
+@media (prefers-reduced-motion: no-preference) {
+  #globo.girando .aro::before { animation: gira .7s linear infinite; }
+  #globo.girando b { animation: treme .16s ease-in-out infinite alternate; }
+  #globo.saiu b { animation: pula .7s; }
+}
+@keyframes gira { to { transform: rotate(1turn); } }
+@keyframes treme { from { transform: translateY(-5px) rotate(-5deg); } to { transform: translateY(5px) rotate(5deg); } }
