@@ -233,8 +233,11 @@ function mostrar() {
   if (focado) document.querySelector(`#jogadores [data-id="${focado}"]`)?.focus();
   if ($('ficha').open) mostrarFicha(ranking);
 
-  const ganhadores = jogadores.filter((j) => j.faltam === 0).map((j) => `${j.nome} (cartela ${j.numero})`);
-  const texto = ganhadores.length ? `BINGO! ${ganhadores.join(', ')}` : '';
+  // Ganha quem fechou primeiro; quem completa em pedras seguintes não entra no aviso.
+  const primeiros = jogadores.filter((j) => j.faltam === 0 && j.bingoNa === jogadores[0].bingoNa);
+  const nomes = primeiros.map((j) => `${j.nome} (cartela ${j.numero})`).join(', ');
+  const texto = !nomes ? '' : primeiros.length === 1 ? `BINGO! ${nomes}`
+    : `EMPATE! ${primeiros.length} fecharam na pedra ${estado.pedras[primeiros[0].bingoNa - 1]}: ${nomes}`;
   $('bingo').hidden = !texto;
   if ($('bingo').textContent !== texto) {
     $('bingo').textContent = texto;
