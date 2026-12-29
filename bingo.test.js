@@ -1,7 +1,7 @@
 import test, { before } from 'node:test';
 import assert from 'node:assert/strict';
 import { criarBanco } from './banco.js';
-import { alertas, analisar, situacao } from './docs/ranking.js';
+import { alertas, analisar, situacao, sortear } from './docs/ranking.js';
 
 let db, rpc, convite;
 const id = (i) => `jogador-de-teste-${i}`;
@@ -115,4 +115,14 @@ test('bingo só vale com a cartela inteira sorteada', async () => {
   await rpc('registrar', { ...com(s), p_pedra: nums[0] });
   assert.equal(await bateu(), true);
   assert.equal(await rpc('bateu', { p_slug: s, p_id: id(2) }), false);
+});
+
+test('o sorteio não repete pedra, acaba nas 90 e não favorece nenhuma', () => {
+  const sairam = [];
+  for (let n; (n = sortear(sairam)); ) { assert.ok(n >= 1 && n <= 90 && !sairam.includes(n)); sairam.push(n); }
+  assert.equal(sairam.length, 90);
+  const vezes = Array(91).fill(0);
+  for (let i = 0; i < 90000; i++) vezes[sortear([])]++;
+  // Esperado 1000 por pedra, desvio ~31: a folga de 200 só estoura se o sorteio for tendencioso.
+  for (let n = 1; n <= 90; n++) assert.ok(Math.abs(vezes[n] - 1000) < 200, `pedra ${n}: ${vezes[n]}`);
 });

@@ -350,3 +350,5 @@ dialog form { display: grid; gap: 14px; margin-top: 14px; }
 [data-tema='padrao'] .casa[aria-pressed='true'] { background: var(--vermelho); }
 [data-tema='padrao'] .casa.livre::before { content: '★'; width: auto; aspect-ratio: auto; background: none; font-size: 1.6em; line-height: 1; color: #ffd166; }
 [data-tema='padrao'] .festa .folha { background: #2f6f4f; }
+
+.sorteio { width: 100%; margin-bottom: 18px; min-height: 62px; font-size: 22px; }

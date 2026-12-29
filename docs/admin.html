@@ -52,10 +52,11 @@
           <button class="botao claro" id="desfazer"></button>
         </div>
       </div>
+      <button class="botao sorteio" id="sortear">Sortear pedra</button>
       <div class="grade" id="grade"></div>
       <p class="legenda" id="legenda" hidden>Contorno tracejado: se sair, dá bingo.</p>
       <h2 class="secao">Ordem do sorteio</h2>
-      <p class="nada" id="semHistorico">Toque na grade o número que saiu no sorteio.</p>
+      <p class="nada" id="semHistorico">Toque em Sortear pedra, ou marque na grade o número que saiu no seu globo.</p>
       <ol id="historico"></ol>
     </section>
     <section>
@@ -124,7 +125,7 @@
 </dialog>
 
 <script type="module">
-import { alertas, analisar, situacao } from './ranking.js';
+import { alertas, analisar, situacao, sortear } from './ranking.js';
 import { $, copiar, linkJogo, reduzirImagem, rpc, slug, vestir } from './comum.js';
 if (!slug) location.replace('criar.html');
 
@@ -133,6 +134,7 @@ let estado = null;
 let bingo = null; // nome, tema e logo
 let ocupado = false;
 let aberta = null; // id da ficha aberta
+let girando = false; // pausa curta: um toque duplo não sorteia duas pedras
 
 async function carregarVisual() {
   bingo = await rpc('ver_bingo', { p_slug: slug });
@@ -190,6 +192,8 @@ function mostrar() {
   $('legenda').hidden = !daBingo.size;
   $('desfazer').textContent = ultima ? `Desfazer a pedra ${ultima}` : 'Desfazer';
   $('desfazer').disabled = !ultima || ocupado;
+
+  $('sortear').disabled = ocupado || girando || pedras.length >= validas.length;
 
   if (!$('grade').children.length) $('grade').append(...validas.map((n) => {
     const b = document.createElement('button');
@@ -294,6 +298,13 @@ $('form').onsubmit = async (ev) => {
   }
   botao.disabled = false;
   mostrar();
+};
+$('sortear').onclick = async () => {
+  const pedra = sortear(estado.pedras);
+  if (!pedra || ocupado || girando) return;
+  girando = true;
+  await comandar('registrar', { p_pedra: pedra });
+  setTimeout(() => { girando = false; mostrar(); }, 1500);
 };
 $('desfazer').onclick = () => comandar('desfazer', { p_pedra: estado.pedras.at(-1) });
 $('nova').onclick = () => $('confirmar').showModal();

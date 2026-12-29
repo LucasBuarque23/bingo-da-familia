@@ -59,3 +59,14 @@ export function alertas(j) {
   if (j.semSinal) saida.push(`Celular sem sinal há ${j.semSinal} min: confira a cartela com a pessoa`);
   return saida;
 }
+
+// Sorteia uma das pedras que ainda não saíram, com a mesma chance para cada uma.
+export function sortear(pedras) {
+  const restam = Array.from({ length: 90 }, (_, i) => i + 1).filter((n) => !pedras.includes(n));
+  if (!restam.length) return null;
+  const a = new Uint32Array(1);
+  // Descarta a sobra da divisão: sem isso, as primeiras pedras sairiam um pouco mais.
+  const limite = 2 ** 32 - (2 ** 32 % restam.length);
+  do crypto.getRandomValues(a); while (a[0] >= limite);
+  return restam[a[0] % restam.length];
+}
