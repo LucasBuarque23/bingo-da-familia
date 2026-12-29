@@ -106,9 +106,27 @@ async function enviar() {
   if (jogo?.pendente) avisar(3000);
 }
 
+// Marcar tudo não basta: o BINGO só vale se os 24 números já foram sorteados.
+let venceu = false;
 function mostrarContagem() {
   const n = jogo.marcas.length;
-  $('contagem').textContent = n === 24 ? 'Cartela cheia! Grite BINGO!' : `${n} de 24 marcadas`;
+  if (n < 24) venceu = false;
+  $('contagem').textContent = n < 24 ? `${n} de 24 marcadas` : venceu ? 'Cartela cheia! Grite BINGO!' : 'Conferindo as pedras…';
+  conferirBingo();
+}
+async function conferirBingo() {
+  if (venceu || jogo?.marcas.length !== 24) return;
+  let texto;
+  try {
+    const ok = await rpc('bateu', { p_slug: slug, p_id: id });
+    if (venceu || jogo.marcas.length !== 24) return;
+    venceu = ok;
+    if (ok) window.festa?.();
+    texto = ok ? 'Cartela cheia! Grite BINGO!' : 'Ainda tem número marcado que não saiu.';
+  } catch {
+    texto = 'Cartela cheia! Confira com o organizador.';
+  }
+  if (jogo.marcas.length === 24) $('contagem').textContent = texto;
 }
 
 function mostrarJogo() {
@@ -130,7 +148,6 @@ function mostrarJogo() {
       salvar(`jogo:${slug}`, jogo);
       casa.setAttribute('aria-pressed', !marcada);
       casa.classList.toggle('pulou', !marcada);
-      if (jogo.marcas.length === 24) window.festa?.();
       mostrarContagem();
       avisar();
     };
@@ -160,7 +177,10 @@ async function conferir() {
     if (jogo && p.rodada > jogo.rodada && !$('jogo').hidden) {
       jogo.pendente = false;
       mostrarEntrada();
-    } else if (jogo?.pendente) enviar();
+    } else {
+      if (jogo?.pendente) enviar();
+      conferirBingo();
+    }
   } catch { /* sem internet: a cartela continua funcionando */ }
 }
 

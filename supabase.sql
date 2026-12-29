@@ -173,12 +173,16 @@ begin
   return _painel(p_slug);
 end $$;
 
+-- Só diz se a cartela inteira já saiu: o celular não recebe a lista de pedras.
+create or replace function bateu(p_slug text, p_id text) returns boolean language sql security definer set search_path = public as $$
+  select coalesce((select j.cartela <@ (b.pedras || 0) from jogadores j join bingos b using (slug) where j.slug = p_slug and j.id = p_id), false) $$;
+
 create or replace function ping() returns boolean language sql security definer set search_path = public as $$ select exists (select 1 from config) $$;
 
 revoke execute on function _validar(text, text, text), _dono(text, text), _painel(text) from public, anon, authenticated;
 grant execute on function criar_bingo(text, text, text, text, text), ver_bingo(text), pulso(text, text), entrar(text, text, text),
   marcar(text, text, int, int[]), painel(text, text), registrar(text, text, int), desfazer(text, text, int),
-  nova_rodada(text, text, int), editar(text, text, text, text, text), ping() to anon;
+  nova_rodada(text, text, int), editar(text, text, text, text, text), ping(), bateu(text, text) to anon;
 
 -- Anote este código: é ele que libera criar um bingo.
 select convite as "CÓDIGO DE CONVITE" from config;

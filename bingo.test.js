@@ -105,3 +105,14 @@ test('ranking: moscou, sem sinal, bingo e perdeu por uma', () => {
   assert.equal(situacao(r.a), 'BINGO na 24ª');
   assert.equal(situacao(r.b), 'Perdeu por uma: a 25');
 });
+
+test('bingo só vale com a cartela inteira sorteada', async () => {
+  const s = await novo();
+  const nums = (await entrar(s, 1)).cartela.filter(Boolean);
+  const bateu = () => rpc('bateu', { p_slug: s, p_id: id(1) });
+  for (const n of nums.slice(1)) await rpc('registrar', { ...com(s), p_pedra: n });
+  assert.equal(await bateu(), false);
+  await rpc('registrar', { ...com(s), p_pedra: nums[0] });
+  assert.equal(await bateu(), true);
+  assert.equal(await rpc('bateu', { p_slug: s, p_id: id(2) }), false);
+});

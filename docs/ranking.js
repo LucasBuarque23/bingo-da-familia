@@ -54,7 +54,8 @@ export function alertas(j) {
   const saida = [];
   if (j.pedrasDesdeBingo) saida.push(`Fechou e já ${j.pedrasDesdeBingo === 1 ? 'passou 1 pedra' : `passaram ${j.pedrasDesdeBingo} pedras`}`);
   if (j.esqueceu.length) saida.push(`Moscou: não marcou ${juntar(j.esqueceu)}`);
-  if (j.marcouErrado.length) saida.push(`Marcou sem ter saído: ${juntar(j.marcouErrado)}`);
+  const errados = j.marcouErrado.length;
+  if (errados) saida.push(errados > 5 ? `Marcou ${errados} números que não saíram` : `Marcou sem ter saído: ${juntar(j.marcouErrado)}`);
   if (j.semSinal) saida.push(`Celular sem sinal há ${j.semSinal} min: confira a cartela com a pessoa`);
   return saida;
 }
