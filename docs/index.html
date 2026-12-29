@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bingo da família</title>
+<meta name="description" content="Bingo da família: entre com seu nome e receba sua cartela.">
+<meta name="theme-color" content="#273449">
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bree+Serif&family=Nunito+Sans:wght@400;700&display=swap">
+<link rel="stylesheet" href="estilo.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27><circle cx=%2716%27 cy=%2716%27 r=%2714%27 fill=%27%23cf2329%27/></svg>">
+<script src="natal.js" defer></script>
+</head>
+<body>
+<div class="neve" aria-hidden="true"></div>
+<div class="luzes" aria-hidden="true"></div>
+<main class="entrada" id="inicio" hidden>
+  <h1>Bingo da família</h1>
+  <p class="apoio" id="inicioTexto">Para jogar, abra o link que o organizador mandou.</p>
+  <p class="apoio"><a href="criar.html">Criar meu bingo</a></p>
+</main>
+
+<main class="entrada" id="entrada" hidden>
+  <div class="marca"></div>
+  <h1 id="titulo">Entre no bingo</h1>
+  <p class="apoio" id="apoio">Escreva seu nome para receber sua cartela.</p>
+  <form id="form">
+    <label class="campo">Seu nome
+      <input id="nome" name="nome" maxlength="40" autocomplete="name" required>
+    </label>
+    <p class="erro" id="erro" role="alert"></p>
+    <button class="botao">Receber minha cartela</button>
+  </form>
+</main>
+
+<main class="jogo" id="jogo" hidden>
+  <header>
+    <div class="marca"></div>
+    <div>
+      <h1 id="jogador"></h1>
+      <p id="numero"></p>
+    </div>
+  </header>
+  <div class="letras" id="letras" aria-hidden="true"></div>
+  <div class="cartela" id="cartela"></div>
+  <p class="contagem" id="contagem" role="status"></p>
+  <p class="dica">Toque para marcar ou desmarcar.</p>
+  <p class="sinal" id="sinal" role="status" hidden>Sem conexão. Suas marcas seguem aqui e serão enviadas quando voltar.</p>
+</main>
+
+<footer class="rodape">Feito com <span role="img" aria-label="amor">♥︎</span> por Vitória e Lucas</footer>
+
+<noscript>Ative o JavaScript do navegador para jogar.</noscript>
+<script type="module">
+import { $, rpc, slug, vestir } from './comum.js';
+const ler = (chave) => JSON.parse(localStorage.getItem(chave));
+const salvar = (chave, valor) => localStorage.setItem(chave, JSON.stringify(valor));
+
+// Identifica este navegador: tocar duas vezes em "Receber" devolve a mesma cartela.
+let id = localStorage.getItem('bingo-id');
+if (!id) localStorage.setItem('bingo-id', (id = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('')));
+
+let jogo = ler(`jogo:${slug}`); // { rodada, nome, numero, cartela, marcas, pendente }
+let bingo = ler(`bingo:${slug}`); // { nome, tema, logo, rodada, versao }
+let letras = 'BINGO';
+
+function pintar() {
+  letras = vestir(bingo.tema, bingo.nome, bingo.logo).letras;
+  $('letras').replaceChildren(...[...letras].map((l) => Object.assign(document.createElement('span'), { textContent: l })));
+}
+
+async function carregar() {
+  const novo = await rpc('ver_bingo', { p_slug: slug });
+  if (!novo) return false;
+  bingo = novo;
+  try { salvar(`bingo:${slug}`, bingo); } catch { /* sem espaço: segue sem guardar */ }
+  pintar();
+  return true;
+}
+
+// Um envio por vez. O que não for confirmado fica pendente e é tentado de novo.
+let enviando = false, agendado;
+function avisar(espera = 500) {
+  clearTimeout(agendado);
+  agendado = setTimeout(enviar, espera);
+}
+async function enviar() {
+  if (enviando || !jogo?.pendente) return;
+  enviando = true;
+  const { rodada, marcas } = jogo;
+  try {
+    const gravou = await rpc('marcar', { p_slug: slug, p_id: id, p_rodada: rodada, p_marcas: marcas });
+    $('sinal').hidden = true;
+    if (jogo.rodada === rodada && jogo.marcas === marcas) {
+      jogo.pendente = false;
+      salvar(`jogo:${slug}`, jogo);
+    }
+    if (!gravou) conferir();
+  } catch {
+    $('sinal').hidden = false;
+  }
+  enviando = false;
+  if (jogo?.pendente) avisar(3000);
+}
+
+function mostrarContagem() {
+  const n = jogo.marcas.length;
+  $('contagem').textContent = n === 24 ? 'Cartela cheia! Grite BINGO!' : `${n} de 24 marcadas`;
+}
+
+function mostrarJogo() {
+  $('entrada').hidden = true;
+  $('jogo').hidden = false;
+  $('jogador').textContent = jogo.nome;
+  $('numero').textContent = `Cartela nº ${jogo.numero}`;
+  $('cartela').replaceChildren(...jogo.cartela.map((n, i) => {
+    const casa = document.createElement(n ? 'button' : 'div');
+    casa.className = n ? 'casa' : 'casa livre';
+    casa.textContent = n || 'Livre';
+    casa.style.setProperty('--i', i);
+    if (!n) return casa;
+    casa.setAttribute('aria-pressed', jogo.marcas.includes(n));
+    casa.onclick = () => {
+      const marcada = jogo.marcas.includes(n);
+      jogo.marcas = marcada ? jogo.marcas.filter((m) => m !== n) : [...jogo.marcas, n];
+      jogo.pendente = true;
+      salvar(`jogo:${slug}`, jogo);
+      casa.setAttribute('aria-pressed', !marcada);
+      casa.classList.toggle('pulou', !marcada);
+      if (jogo.marcas.length === 24) window.festa?.();
+      mostrarContagem();
+      avisar();
+    };
+    return casa;
+  }));
+  mostrarContagem();
+  jogo.pendente = true; // reenvia ao abrir
+  avisar();
+}
+
+function mostrarEntrada() {
+  $('jogo').hidden = true;
+  $('entrada').hidden = false;
+  if (jogo) {
+    $('titulo').textContent = 'Começou uma nova rodada!';
+    $('apoio').textContent = 'A cartela anterior não vale mais. Pegue a nova.';
+    $('nome').value = jogo.nome;
+  }
+}
+
+async function conferir() {
+  if (!bingo || document.hidden) return;
+  try {
+    const p = await rpc('pulso', { p_slug: slug, p_id: id });
+    if (!p) return;
+    if (p.versao !== bingo.versao) await carregar();
+    if (jogo && p.rodada > jogo.rodada && !$('jogo').hidden) {
+      jogo.pendente = false;
+      mostrarEntrada();
+    } else if (jogo?.pendente) enviar();
+  } catch { /* sem internet: a cartela continua funcionando */ }
+}
+
+$('form').onsubmit = async (ev) => {
+  ev.preventDefault();
+  const botao = $('form').querySelector('button');
+  botao.disabled = true;
+  botao.textContent = 'Preparando sua cartela…';
+  $('erro').textContent = '';
+  try {
+    const dados = await rpc('entrar', { p_slug: slug, p_id: id, p_nome: $('nome').value });
+    // Se já era desta rodada (outra aba), mantém as marcações.
+    const guardado = ler(`jogo:${slug}`);
+    const mesma = guardado?.rodada === dados.rodada && String(guardado.cartela) === String(dados.cartela);
+    jogo = { ...dados, marcas: mesma ? guardado.marcas : [] };
+    salvar(`jogo:${slug}`, jogo);
+    mostrarJogo();
+    scrollTo(0, 0);
+  } catch (e) {
+    $('erro').textContent = e.message;
+  }
+  botao.disabled = false;
+  botao.textContent = 'Receber minha cartela';
+};
+
+async function iniciar() {
+  if (!slug) return void ($('inicio').hidden = false);
+  // Quem já tem cartela abre na hora, mesmo sem internet.
+  if (bingo && jogo) { pintar(); mostrarJogo(); }
+  try {
+    if (!(await carregar())) {
+      $('jogo').hidden = true;
+      $('inicioTexto').textContent = 'Este bingo não existe. Confira o link com o organizador.';
+      return void ($('inicio').hidden = false);
+    }
+  } catch (e) {
+    if (bingo && jogo) return;
+    $('inicioTexto').textContent = e.message;
+    return void ($('inicio').hidden = false);
+  }
+  if (!jogo || bingo.rodada > jogo.rodada) mostrarEntrada();
+  else if ($('jogo').hidden) mostrarJogo();
+}
+
+await iniciar();
+setInterval(conferir, 5000);
+addEventListener('online', () => { conferir(); enviar(); });
+document.addEventListener('visibilitychange', () => { conferir(); enviar(); });
+</script>
+</body>
+</html>

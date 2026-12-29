@@ -1,0 +1,18 @@
+# O Supabase grátis pausa após uma semana sem uso: uma visita por dia evita isso.
+name: acordado
+on:
+  schedule: [{ cron: '23 14 * * *' }]
+  workflow_dispatch:
+permissions: {}
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          CONFIG: https://raw.githubusercontent.com/${{ github.repository }}/main/docs/config.js
+        run: |
+          c=$(curl -fsS "$CONFIG")
+          url=$(echo "$c" | sed -n "s/.*SUPABASE_URL = '\(.*\)';.*/\1/p")
+          key=$(echo "$c" | sed -n "s/.*SUPABASE_KEY = '\(.*\)';.*/\1/p")
+          [ -z "$url" ] && exit 0
+          curl -fsS -X POST "$url/rest/v1/rpc/ping" -H "apikey: $key" -H 'Content-Type: application/json' -d '{}'

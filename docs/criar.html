@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Criar meu bingo</title>
+<meta name="description" content="Bingo da família: entre com seu nome e receba sua cartela.">
+<meta name="theme-color" content="#273449">
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bree+Serif&family=Nunito+Sans:wght@400;700&display=swap">
+<link rel="stylesheet" href="estilo.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27><circle cx=%2716%27 cy=%2716%27 r=%2714%27 fill=%27%23cf2329%27/></svg>">
+<script src="natal.js" defer></script>
+</head>
+<body>
+<div class="neve" aria-hidden="true"></div>
+<div class="luzes" aria-hidden="true"></div>
+<main class="entrada">
+  <section id="criar">
+    <h1>Criar meu bingo</h1>
+    <p class="apoio">Escolha o nome, o visual e uma senha para o painel.</p>
+    <form id="form">
+      <label class="campo">Código de convite
+        <input id="convite" autocomplete="off" autocapitalize="characters" required>
+      </label>
+      <label class="campo">Nome do bingo
+        <input id="nome" maxlength="60" placeholder="Ano Novo da Família Silva" required>
+      </label>
+      <label class="campo">Tema
+        <select id="tema"><option value="natal">Natal</option>
+        <option value="anonovo">Ano Novo</option>
+        <option value="padrao">Padrão (sem festa)</option></select>
+      </label>
+      <label class="campo">Logo (opcional)
+        <input id="logo" type="file" accept="image/png,image/jpeg,image/webp">
+      </label>
+      <label class="campo">Crie uma senha
+        <input id="senha" type="password" minlength="6" autocomplete="new-password" required>
+      </label>
+      <p class="erro" id="erro" role="alert"></p>
+      <button class="botao">Criar bingo</button>
+    </form>
+  </section>
+  <section id="pronto" class="links" hidden>
+    <h1>Bingo criado!</h1>
+    <p>Guarde os dois links e a sua senha.</p>
+    <p><strong>Para a família</strong><br><a id="linkJogo"></a></p>
+    <button class="botao" id="copiarJogo">Copiar link da família</button>
+    <p><strong>Seu painel (só você)</strong><br><a id="linkPainel"></a></p>
+    <button class="botao claro" id="copiarPainel">Copiar link do painel</button>
+    <a class="botao" id="abrir" style="display:grid;place-items:center;color:#fff;text-decoration:none">Abrir meu painel</a>
+  </section>
+</main>
+
+<footer class="rodape">Feito com <span role="img" aria-label="amor">♥︎</span> por Vitória e Lucas</footer>
+<script type="module">
+import { $, copiar, linkJogo, linkPainel, reduzirImagem, rpc, vestir } from './comum.js';
+let logo = null;
+const previa = () => vestir($('tema').value, $('nome').value.trim() || 'Criar meu bingo', logo);
+$('tema').onchange = previa;
+$('logo').onchange = async () => {
+  $('erro').textContent = '';
+  try { logo = $('logo').files[0] ? await reduzirImagem($('logo').files[0]) : null; }
+  catch (e) { logo = null; $('logo').value = ''; $('erro').textContent = e.message; }
+};
+$('form').onsubmit = async (ev) => {
+  ev.preventDefault();
+  const botao = $('form').querySelector('button');
+  botao.disabled = true;
+  $('erro').textContent = '';
+  try {
+    const s = await rpc('criar_bingo', { p_convite: $('convite').value, p_nome: $('nome').value, p_tema: $('tema').value, p_senha: $('senha').value, p_logo: logo });
+    localStorage.setItem(`senha:${s}`, $('senha').value);
+    $('linkJogo').textContent = $('linkJogo').href = linkJogo(s);
+    $('linkPainel').textContent = $('linkPainel').href = $('abrir').href = linkPainel(s);
+    $('copiarJogo').onclick = () => copiar($('copiarJogo'), linkJogo(s));
+    $('copiarPainel').onclick = () => copiar($('copiarPainel'), linkPainel(s));
+    $('criar').hidden = true;
+    $('pronto').hidden = false;
+    scrollTo(0, 0);
+  } catch (e) {
+    $('erro').textContent = e.message;
+  }
+  botao.disabled = false;
+};
+previa();
+</script>
+</body>
+</html>

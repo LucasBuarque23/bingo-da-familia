@@ -1,0 +1,337 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Painel do bingo</title>
+<meta name="description" content="Bingo da família: entre com seu nome e receba sua cartela.">
+<meta name="theme-color" content="#273449">
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bree+Serif&family=Nunito+Sans:wght@400;700&display=swap">
+<link rel="stylesheet" href="estilo.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27><circle cx=%2716%27 cy=%2716%27 r=%2714%27 fill=%27%23cf2329%27/></svg>">
+<script src="natal.js" defer></script>
+</head>
+<body>
+<div class="neve" aria-hidden="true"></div>
+<div class="luzes" aria-hidden="true"></div>
+<main class="entrada" id="login" hidden>
+  <div class="marca"></div>
+  <h1>Painel do organizador</h1>
+  <p class="apoio">Só para quem comanda o sorteio.</p>
+  <form id="form">
+    <label class="campo">Senha
+      <input id="senha" type="password" autocomplete="current-password" required>
+    </label>
+    <p class="erro" id="erro" role="alert"></p>
+    <button class="botao">Entrar no painel</button>
+  </form>
+</main>
+
+<main class="painel" id="painel" hidden>
+  <header class="topo">
+    <div class="marca"></div>
+    <h1 id="rodada"></h1>
+    <button class="botao" id="copiar">Copiar link dos jogadores</button>
+    <button class="botao claro" id="editar">Personalizar</button>
+    <button class="botao claro" id="nova">Nova rodada</button>
+    <button class="botao claro" id="sair">Sair</button>
+  </header>
+  <p class="erro" id="aviso" role="alert"></p>
+  <p class="bingo" id="bingo" role="status" hidden></p>
+  <div class="colunas">
+    <section>
+      <div class="ultima">
+        <div id="ultima"></div>
+        <div>
+          <h2>Última pedra</h2>
+          <p id="total"></p>
+          <p id="efeito"></p>
+          <button class="botao claro" id="desfazer"></button>
+        </div>
+      </div>
+      <div class="grade" id="grade"></div>
+      <p class="legenda" id="legenda" hidden>Contorno tracejado: se sair, dá bingo.</p>
+      <h2 class="secao">Ordem do sorteio</h2>
+      <p class="nada" id="semHistorico">Toque na grade o número que saiu no sorteio.</p>
+      <ol id="historico"></ol>
+    </section>
+    <section>
+      <h2 class="secao" id="participantes"></h2>
+      <p class="nada" id="semJogadores">Ninguém entrou ainda. Copie o link e mande para a família.</p>
+      <dl class="resumo" id="resumo">
+        <div><dt>Por uma</dt><dd id="porUma"></dd></div>
+        <div><dt>Por duas</dt><dd id="porDuas"></dd></div>
+        <div><dt>Moscando</dt><dd id="moscando"></dd></div>
+      </dl>
+      <ol class="ranking" id="jogadores"></ol>
+    </section>
+  </div>
+</main>
+
+<footer class="rodape">Feito com <span role="img" aria-label="amor">♥︎</span> por Vitória e Lucas</footer>
+
+<dialog id="confirmar" aria-labelledby="tituloNova">
+  <h2 id="tituloNova">Começar uma nova rodada?</h2>
+  <ul>
+    <li>As pedras registradas e o histórico serão apagados.</li>
+    <li>A lista de participantes e as cartelas atuais serão apagadas.</li>
+    <li>O link continua o mesmo. No celular de cada pessoa vai aparecer o botão para receber a nova cartela.</li>
+    <li>Não dá para voltar à rodada atual.</li>
+  </ul>
+  <div class="acoes">
+    <button class="botao" id="confirmarNova">Apagar e começar</button>
+    <button class="botao claro" id="cancelar" autofocus>Cancelar</button>
+  </div>
+</dialog>
+
+<dialog id="ficha" aria-labelledby="fichaNome">
+  <h2 id="fichaNome"></h2>
+  <p id="fichaSituacao"></p>
+  <div class="mini" id="fichaCartela"></div>
+  <ul class="chave">
+    <li><i class="saiu"></i>Saiu e marcou</li>
+    <li><i class="esqueceu"></i>Saiu e não marcou</li>
+    <li><i class="errada"></i>Marcou sem ter saído</li>
+  </ul>
+  <p class="nada" id="fichaSemNoticia">O celular ainda não informou as marcações.</p>
+  <button class="botao" id="fecharFicha">Fechar</button>
+</dialog>
+
+<dialog id="ajustes" aria-labelledby="tituloAjustes">
+  <h2 id="tituloAjustes">Personalizar</h2>
+  <form id="formAjustes">
+    <label class="campo">Nome do bingo
+      <input id="ajusteNome" maxlength="60" required>
+    </label>
+    <label class="campo">Tema
+      <select id="ajusteTema"><option value="natal">Natal</option>
+        <option value="anonovo">Ano Novo</option>
+        <option value="padrao">Padrão (sem festa)</option></select>
+    </label>
+    <label class="campo">Trocar a logo
+      <input id="ajusteLogo" type="file" accept="image/png,image/jpeg,image/webp">
+    </label>
+    <label><input type="checkbox" id="semLogo"> Usar só o nome, sem logo</label>
+    <p class="erro" id="erroAjustes" role="alert"></p>
+    <div class="acoes">
+      <button class="botao">Salvar</button>
+      <button class="botao claro" type="button" id="fecharAjustes">Cancelar</button>
+    </div>
+  </form>
+</dialog>
+
+<script type="module">
+import { alertas, analisar, situacao } from './ranking.js';
+import { $, copiar, linkJogo, reduzirImagem, rpc, slug, vestir } from './comum.js';
+if (!slug) location.replace('criar.html');
+
+let senha = localStorage.getItem(`senha:${slug}`);
+let estado = null;
+let bingo = null; // nome, tema e logo
+let ocupado = false;
+let aberta = null; // id da ficha aberta
+
+async function carregarVisual() {
+  bingo = await rpc('ver_bingo', { p_slug: slug });
+  if (!bingo) throw new Error('Este bingo não existe. Confira o link.');
+  vestir(bingo.tema, bingo.nome, bingo.logo);
+}
+
+async function chamar(fn = 'painel', extra = {}) {
+  const resposta = await rpc(fn, { p_slug: slug, p_senha: senha, ...extra });
+  // Uma resposta atrasada não pode desfazer o que já está na tela.
+  if (!estado || resposta.rodada > estado.rodada || (resposta.rodada === estado.rodada && (fn !== 'painel' || resposta.pedras.length >= estado.pedras.length))) estado = resposta;
+  if (bingo && resposta.versao !== bingo.versao) await carregarVisual();
+}
+
+function el(tag, classe = '', texto = '') {
+  return Object.assign(document.createElement(tag), { className: classe, textContent: texto });
+}
+
+function mostrarFicha(ranking) {
+  const j = ranking.find((x) => x.id === aberta);
+  if (!j) return $('ficha').close();
+  $('fichaNome').textContent = `${j.nome}, cartela ${j.numero}`;
+  $('fichaSituacao').textContent = [situacao(j), ...alertas(j)].join('. ');
+  $('fichaSemNoticia').hidden = !!j.marcas;
+  $('fichaCartela').replaceChildren(...j.cartela.map((n) => {
+    if (n === null) return el('span', 'livre', 'Livre');
+    const saiu = !j.precisa.includes(n);
+    // Sem notícia do celular, mostra só o sorteio oficial.
+    const marcou = j.marcas ? j.marcas.includes(n) : saiu;
+    return el('span', saiu && marcou ? 'saiu' : saiu ? 'esqueceu' : marcou ? 'errada' : '', n);
+  }));
+}
+
+function mostrar() {
+  $('login').hidden = !!estado;
+  $('painel').hidden = !estado;
+  if (!estado) return;
+  const { rodada, pedras } = estado;
+  const validas = Array.from({ length: 90 }, (_, i) => i + 1);
+  const ultima = pedras.at(-1);
+  const ranking = analisar(estado);
+  const jogadores = ranking;
+  const daBingo = new Set(ranking.filter((j) => j.faltam === 1).map((j) => j.precisa[0]));
+  const acertaram = ranking.filter((j) => j.acertouUltima).length;
+
+  $('rodada').textContent = `Rodada ${rodada}`;
+  if ($('ultima').textContent !== String(ultima ?? '–')) {
+    $('ultima').textContent = ultima ?? '–';
+    $('ultima').className = ultima ? '' : 'vazia';
+    void $('ultima').offsetWidth; // reinicia a animação da bola
+    if (ultima) $('ultima').classList.add('nova');
+  }
+  $('total').textContent = `${pedras.length} de ${validas.length} registradas`;
+  $('efeito').textContent = ultima && jogadores.length ? `▲ ${acertaram} de ${jogadores.length} tinham a ${ultima}` : '';
+  $('legenda').hidden = !daBingo.size;
+  $('desfazer').textContent = ultima ? `Desfazer a pedra ${ultima}` : 'Desfazer';
+  $('desfazer').disabled = !ultima || ocupado;
+
+  if (!$('grade').children.length) $('grade').append(...validas.map((n) => {
+    const b = document.createElement('button');
+    b.textContent = n;
+    b.onclick = () => comandar('registrar', { p_pedra: n });
+    return b;
+  }));
+  for (const b of $('grade').children) {
+    const n = Number(b.textContent);
+    const saiu = pedras.includes(n);
+    b.className = [saiu && 'saiu', n === ultima && 'atual', daBingo.has(n) && 'decide'].filter(Boolean).join(' ');
+    b.disabled = saiu || ocupado;
+    b.setAttribute('aria-label', saiu ? `${n}, já registrada` : `Registrar ${n}${daBingo.has(n) ? ', dá bingo' : ''}`);
+  }
+
+  $('semHistorico').hidden = pedras.length > 0;
+  $('historico').replaceChildren(...pedras.map((n) => Object.assign(document.createElement('li'), { textContent: n })));
+
+  $('participantes').textContent = `Ranking (${jogadores.length})`;
+  $('semJogadores').hidden = jogadores.length > 0;
+  $('resumo').hidden = !jogadores.length;
+  $('porUma').textContent = ranking.filter((j) => j.faltam === 1).length;
+  $('porDuas').textContent = ranking.filter((j) => j.faltam === 2).length;
+  $('moscando').textContent = ranking.filter((j) => j.esqueceu.length).length;
+
+  const focado = document.activeElement?.dataset.id;
+  $('jogadores').replaceChildren(...ranking.map((j) => {
+    const linha = el('button', j.faltam === 0 ? 'fez' : j.faltam === 1 ? 'quase' : '');
+    linha.dataset.id = j.id;
+    linha.onclick = () => { aberta = j.id; mostrarFicha(ranking); $('ficha').showModal(); };
+    const nome = el('span', 'nome', j.nome);
+    nome.append(el('small', '', `cartela ${j.numero}${j.acertouUltima ? ' ▲' : ''}`));
+    const barra = el('span', 'barra');
+    barra.style.setProperty('--feito', (24 - j.faltam) / 24);
+    linha.append(el('span', 'posicao', `${j.posicao}º`), nome, el('span', 'situacao', situacao(j)), barra,
+      ...alertas(j).map((t) => el('span', 'alerta', t)));
+    const li = el('li');
+    li.append(linha);
+    return li;
+  }));
+  if (focado) document.querySelector(`#jogadores [data-id="${focado}"]`)?.focus();
+  if ($('ficha').open) mostrarFicha(ranking);
+
+  const ganhadores = jogadores.filter((j) => j.faltam === 0).map((j) => `${j.nome} (cartela ${j.numero})`);
+  const texto = ganhadores.length ? `BINGO! ${ganhadores.join(', ')}` : '';
+  $('bingo').hidden = !texto;
+  if ($('bingo').textContent !== texto) {
+    $('bingo').textContent = texto;
+    if (texto) window.festa?.();
+  }
+}
+
+function falhou(e) {
+  if (e.code === '28P01') {
+    localStorage.removeItem(`senha:${slug}`);
+    estado = senha = null;
+    $('erro').textContent = e.message;
+  }
+  $('aviso').textContent = e.message;
+}
+
+async function comandar(fn, extra) {
+  if (ocupado) return;
+  ocupado = true;
+  mostrar();
+  $('aviso').textContent = '';
+  try { await chamar(fn, extra); }
+  catch (e) {
+    falhou(e);
+    if (senha) await chamar().catch(() => {}); // mostra o que de fato ficou gravado
+  }
+  ocupado = false;
+  mostrar();
+}
+
+let lendo = false;
+async function atualizar() {
+  if (!senha || ocupado || lendo || document.hidden) return;
+  lendo = true;
+  try { await chamar(); $('aviso').textContent = ''; }
+  catch (e) { falhou(e); }
+  lendo = false;
+  mostrar();
+}
+
+$('form').onsubmit = async (ev) => {
+  ev.preventDefault();
+  const botao = $('form').querySelector('button');
+  botao.disabled = true;
+  $('erro').textContent = $('aviso').textContent = '';
+  senha = $('senha').value;
+  try {
+    await chamar();
+    localStorage.setItem(`senha:${slug}`, senha);
+    $('senha').value = '';
+  } catch (e) {
+    senha = null;
+    $('erro').textContent = e.message;
+  }
+  botao.disabled = false;
+  mostrar();
+};
+$('desfazer').onclick = () => comandar('desfazer', { p_pedra: estado.pedras.at(-1) });
+$('nova').onclick = () => $('confirmar').showModal();
+$('cancelar').onclick = () => $('confirmar').close();
+$('confirmarNova').onclick = () => {
+  $('confirmar').close();
+  comandar('nova_rodada', { p_rodada: estado.rodada });
+};
+$('editar').onclick = () => {
+  $('formAjustes').reset();
+  $('erroAjustes').textContent = '';
+  $('ajusteNome').value = bingo.nome;
+  $('ajusteTema').value = bingo.tema;
+  $('ajustes').showModal();
+};
+$('fecharAjustes').onclick = () => $('ajustes').close();
+$('formAjustes').onsubmit = async (ev) => {
+  ev.preventDefault();
+  $('erroAjustes').textContent = '';
+  try {
+    const arquivo = $('ajusteLogo').files[0];
+    const logo = $('semLogo').checked ? '' : arquivo ? await reduzirImagem(arquivo) : null;
+    await chamar('editar', { p_nome: $('ajusteNome').value, p_tema: $('ajusteTema').value, p_logo: logo });
+    $('ajustes').close();
+    mostrar();
+  } catch (e) { $('erroAjustes').textContent = e.message; }
+};
+$('sair').onclick = () => {
+  localStorage.removeItem(`senha:${slug}`);
+  estado = senha = null;
+  mostrar();
+};
+$('copiar').onclick = () => copiar($('copiar'), linkJogo(slug));
+$('fecharFicha').onclick = () => $('ficha').close();
+
+try { await carregarVisual(); }
+catch (e) { $('erro').textContent = e.message; }
+await atualizar();
+mostrar();
+setInterval(atualizar, 4000);
+document.addEventListener('visibilitychange', atualizar);
+</script>
+</body>
+</html>
