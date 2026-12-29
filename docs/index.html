@@ -68,7 +68,7 @@ let bingo = ler(`bingo:${slug}`); // { nome, tema, logo, rodada, versao }
 let letras = 'BINGO';
 
 function pintar() {
-  letras = vestir(bingo.tema, bingo.nome, bingo.logo).letras;
+  letras = vestir(bingo).letras;
   $('letras').replaceChildren(...[...letras].map((l) => Object.assign(document.createElement('span'), { textContent: l })));
 }
 

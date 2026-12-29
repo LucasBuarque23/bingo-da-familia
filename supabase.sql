@@ -5,7 +5,7 @@ create extension if not exists pgcrypto with schema extensions;
 create table if not exists bingos (
   slug text primary key,
   nome text not null,
-  tema text not null check (tema in ('natal', 'anonovo', 'padrao')),
+  tema text not null,
   logo text,
   senha_hash text not null,
   rodada int not null default 1,
@@ -13,6 +13,13 @@ create table if not exists bingos (
   versao int not null default 1,
   criado_em timestamptz not null default now()
 );
+-- Personalização: cor própria (#rrggbb) e símbolo da casa livre. Vazio = o do tema.
+alter table bingos add column if not exists cor text, add column if not exists centro text;
+alter table bingos drop constraint if exists bingos_tema_check; -- os temas são conferidos em _validar
+-- Versões antigas sem cor e centro: se ficarem, a chamada fica ambígua.
+drop function if exists _validar(text, text, text);
+drop function if exists criar_bingo(text, text, text, text, text);
+drop function if exists editar(text, text, text, text, text);
 create table if not exists jogadores (
   slug text not null references bingos on delete cascade,
   id text not null,
@@ -32,12 +39,14 @@ alter table jogadores enable row level security;
 alter table config enable row level security;
 revoke all on bingos, jogadores, config from anon, authenticated;
 
-create or replace function _validar(p_nome text, p_tema text, p_logo text) returns void language plpgsql as $$
+create or replace function _validar(p_nome text, p_tema text, p_logo text, p_cor text, p_centro text) returns void language plpgsql as $$
 begin
   if coalesce(length(trim(p_nome)), 0) not between 1 and 60 then raise exception 'Dê um nome com até 60 letras.'; end if;
-  if p_tema is null or p_tema not in ('natal', 'anonovo', 'padrao') then raise exception 'Escolha um tema.'; end if;
+  if p_tema is null or p_tema not in ('natal', 'anonovo', 'padrao', 'junina', 'carnaval', 'pascoa', 'maes', 'pais', 'criancas', 'halloween', 'aniversario') then raise exception 'Escolha um tema.'; end if;
   if coalesce(p_logo, '') <> '' and (length(p_logo) > 300000 or p_logo !~ '^data:image/(webp|png|jpeg);base64,[A-Za-z0-9+/=]+$')
     then raise exception 'Essa imagem não serve. Tente outra.'; end if;
+  if coalesce(p_cor, '') <> '' and p_cor !~ '^#[0-9a-fA-F]{6}$' then raise exception 'Essa cor não serve.'; end if;
+  if length(coalesce(p_centro, '')) > 8 or p_centro ~ '["<>\\]' then raise exception 'Esse símbolo não serve.'; end if;
 end $$;
 
 -- Confere a senha e trava o bingo até o fim do comando.
@@ -60,23 +69,24 @@ create or replace function _painel(p_slug text) returns json language sql securi
   from bingos b where b.slug = p_slug
 $$;
 
-create or replace function criar_bingo(p_convite text, p_nome text, p_tema text, p_senha text, p_logo text default null) returns text
+create or replace function criar_bingo(p_convite text, p_nome text, p_tema text, p_senha text, p_logo text default null, p_cor text default null, p_centro text default null) returns text
 language plpgsql security definer set search_path = public, extensions as $$
 declare s text;
 begin
   if not exists (select 1 from config where convite = upper(trim(p_convite))) then raise exception 'Código de convite incorreto.'; end if;
-  perform _validar(p_nome, p_tema, p_logo);
+  perform _validar(p_nome, p_tema, p_logo, p_cor, p_centro);
   if coalesce(length(p_senha), 0) < 6 then raise exception 'A senha precisa de pelo menos 6 caracteres.'; end if;
   loop
     s := substr(md5(gen_random_uuid()::text), 1, 8);
     exit when not exists (select 1 from bingos where slug = s);
   end loop;
-  insert into bingos (slug, nome, tema, logo, senha_hash) values (s, trim(p_nome), p_tema, nullif(p_logo, ''), crypt(p_senha, gen_salt('bf', 8)));
+  insert into bingos (slug, nome, tema, logo, cor, centro, senha_hash)
+    values (s, trim(p_nome), p_tema, nullif(p_logo, ''), nullif(p_cor, ''), nullif(p_centro, ''), crypt(p_senha, gen_salt('bf', 8)));
   return s;
 end $$;
 
 create or replace function ver_bingo(p_slug text) returns json language sql security definer set search_path = public as $$
-  select json_build_object('nome', nome, 'tema', tema, 'logo', logo, 'rodada', rodada, 'versao', versao) from bingos where slug = p_slug
+  select json_build_object('nome', nome, 'tema', tema, 'logo', logo, 'cor', cor, 'centro', centro, 'rodada', rodada, 'versao', versao) from bingos where slug = p_slug
 $$;
 
 -- O celular pergunta a cada poucos segundos: mudou a rodada ou o visual? De quebra, avisa que está vivo.
@@ -162,14 +172,16 @@ begin
   return _painel(p_slug);
 end $$;
 
--- p_logo: null mantém a atual, '' remove.
-create or replace function editar(p_slug text, p_senha text, p_nome text, p_tema text, p_logo text default null) returns json
+-- p_logo, p_cor e p_centro: null mantém o atual, '' remove.
+create or replace function editar(p_slug text, p_senha text, p_nome text, p_tema text, p_logo text default null, p_cor text default null, p_centro text default null) returns json
 language plpgsql security definer set search_path = public as $$
 begin
   perform _dono(p_slug, p_senha);
-  perform _validar(p_nome, p_tema, p_logo);
+  perform _validar(p_nome, p_tema, p_logo, p_cor, p_centro);
   update bingos set nome = trim(p_nome), tema = p_tema, versao = versao + 1,
-    logo = case when p_logo is null then logo else nullif(p_logo, '') end where slug = p_slug;
+    logo = case when p_logo is null then logo else nullif(p_logo, '') end,
+    cor = case when p_cor is null then cor else nullif(p_cor, '') end,
+    centro = case when p_centro is null then centro else nullif(p_centro, '') end where slug = p_slug;
   return _painel(p_slug);
 end $$;
 
@@ -179,10 +191,10 @@ create or replace function bateu(p_slug text, p_id text) returns boolean languag
 
 create or replace function ping() returns boolean language sql security definer set search_path = public as $$ select exists (select 1 from config) $$;
 
-revoke execute on function _validar(text, text, text), _dono(text, text), _painel(text) from public, anon, authenticated;
-grant execute on function criar_bingo(text, text, text, text, text), ver_bingo(text), pulso(text, text), entrar(text, text, text),
+revoke execute on function _validar(text, text, text, text, text), _dono(text, text), _painel(text) from public, anon, authenticated;
+grant execute on function criar_bingo(text, text, text, text, text, text, text), ver_bingo(text), pulso(text, text), entrar(text, text, text),
   marcar(text, text, int, int[]), painel(text, text), registrar(text, text, int), desfazer(text, text, int),
-  nova_rodada(text, text, int), editar(text, text, text, text, text), ping(), bateu(text, text) to anon;
+  nova_rodada(text, text, int), editar(text, text, text, text, text, text, text), ping(), bateu(text, text) to anon;
 
 -- Anote este código: é ele que libera criar um bingo.
 select convite as "CÓDIGO DE CONVITE" from config;

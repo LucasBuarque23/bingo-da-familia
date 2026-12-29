@@ -2,11 +2,8 @@ import { SUPABASE_KEY, SUPABASE_URL } from './config.js';
 
 export const $ = (id) => document.getElementById(id);
 export const slug = new URLSearchParams(location.search).get('b');
-export const TEMAS = {
-  natal: { letras: 'NATAL', cor: '#0b2c25' },
-  anonovo: { letras: 'FELIZ', cor: '#070b24' },
-  padrao: { letras: 'BINGO', cor: '#273449' },
-};
+import { TEMAS, corLegivel } from './temas.js';
+export { TEMAS };
 
 export async function rpc(fn, args = {}) {
   let r;
@@ -26,10 +23,23 @@ export async function rpc(fn, args = {}) {
   throw Object.assign(new Error(nossa ? dados.message : 'Algo falhou no servidor. Tente de novo.'), { code: dados?.code });
 }
 
-export function vestir(tema, nome, logo) {
+export function vestir({ tema, nome, logo, cor, centro }) {
   const t = TEMAS[tema] ?? TEMAS.padrao;
-  document.documentElement.dataset.tema = tema;
-  document.querySelector('meta[name=theme-color]')?.setAttribute('content', t.cor);
+  const raiz = document.documentElement;
+  // Os três temas originais têm CSS próprio; os demais usam o visual "festa" com as cores daqui.
+  raiz.dataset.tema = t.cores ? 'festa' : tema;
+  raiz.removeAttribute('style');
+  const cores = { ...t.cores };
+  if (cor) {
+    const c = corLegivel(cor);
+    Object.assign(cores, { vermelho: c, baga: `color-mix(in srgb, ${c} 75%, black)`, noite: `color-mix(in srgb, ${c} 32%, black)` });
+  }
+  for (const [chave, valor] of Object.entries(cores)) raiz.style.setProperty(`--${chave}`, valor);
+  const simbolo = centro || t.centro;
+  raiz.toggleAttribute('data-centro', !!simbolo);
+  if (simbolo) raiz.style.setProperty('--centro', JSON.stringify(simbolo));
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', cor ? corLegivel(cor) : t.fundo);
+  enfeitar(t.enfeite);
   if (nome) document.title = nome;
   // Com logo enviada mostra a imagem; sem ela, o nome vira a marca.
   for (const el of document.querySelectorAll('.marca')) {
@@ -37,6 +47,29 @@ export function vestir(tema, nome, logo) {
   }
   return t;
 }
+
+// Enfeites que caem ao fundo nos temas de datas comemorativas.
+function enfeitar(simbolos) {
+  const antigo = document.querySelector('.enfeites');
+  if (antigo?.dataset.s === (simbolos ?? []).join('')) return;
+  antigo?.remove();
+  if (!simbolos) return;
+  const caixa = Object.assign(document.createElement('div'), { className: 'enfeites', ariaHidden: 'true' });
+  caixa.dataset.s = simbolos.join('');
+  for (let i = 0; i < 14; i++) {
+    const e = Object.assign(document.createElement('i'), { textContent: simbolos[i % simbolos.length] });
+    e.style.cssText = `left:${(i * 37 + 5) % 100}%;top:${(i * 53) % 100}%;font-size:${18 + (i % 4) * 7}px;animation-delay:-${i * 1.7}s;animation-duration:${14 + (i % 5) * 3}s`;
+    caixa.append(e);
+  }
+  document.body.prepend(caixa);
+}
+
+// Preenche os menus de tema e de símbolo, iguais na criação e no painel.
+export function menus(tema, centro) {
+  tema.replaceChildren(...Object.entries(TEMAS).map(([v, t]) => new Option(t.nome, v)));
+  centro.replaceChildren(new Option('O do tema', ''), ...SIMBOLOS.map((s) => new Option(s, s)));
+}
+const SIMBOLOS = ['⭐', '❤️', '🎄', '🎅', '🥂', '🎆', '🎉', '🎂', '🎈', '🎁', '🔥', '🌽', '🎭', '🐰', '🥚', '🌷', '👔', '🪁', '🎃', '👻', '🍀', '⚽', '🌻', '🏖️', '👨‍👩‍👧‍👦'];
 
 // Reduz a imagem no próprio aparelho antes de enviar.
 export async function reduzirImagem(arquivo) {

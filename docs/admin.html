@@ -113,9 +113,14 @@
       <input id="ajusteNome" maxlength="60" required>
     </label>
     <label class="campo">Tema
-      <select id="ajusteTema"><option value="natal">Natal</option>
-        <option value="anonovo">Ano Novo</option>
-        <option value="padrao">Padrão (sem festa)</option></select>
+      <select id="ajusteTema"></select>
+    </label>
+    <label class="campo">Cor principal
+      <input id="ajusteCor" type="color" value="#cf2329">
+    </label>
+    <label class="check"><input type="checkbox" id="ajusteCorDoTema" checked> Usar a cor do tema</label>
+    <label class="campo">Símbolo do meio da cartela
+      <select id="ajusteCentro"></select>
     </label>
     <label class="campo">Trocar a logo
       <input id="ajusteLogo" type="file" accept="image/png,image/jpeg,image/webp">
@@ -131,7 +136,7 @@
 
 <script type="module">
 import { alertas, analisar, situacao, sortear } from './ranking.js';
-import { $, copiar, linkJogo, reduzirImagem, rpc, slug, vestir } from './comum.js';
+import { $, copiar, linkJogo, menus, reduzirImagem, rpc, slug, vestir } from './comum.js';
 if (!slug) location.replace('criar.html');
 
 let senha = localStorage.getItem(`senha:${slug}`);
@@ -143,7 +148,7 @@ let aberta = null; // id da ficha aberta
 async function carregarVisual() {
   bingo = await rpc('ver_bingo', { p_slug: slug });
   if (!bingo) throw new Error('Este bingo não existe. Confira o link.');
-  vestir(bingo.tema, bingo.nome, bingo.logo);
+  vestir(bingo);
 }
 
 async function chamar(fn = 'painel', extra = {}) {
@@ -341,8 +346,13 @@ $('editar').onclick = () => {
   $('erroAjustes').textContent = '';
   $('ajusteNome').value = bingo.nome;
   $('ajusteTema').value = bingo.tema;
+  $('ajusteCorDoTema').checked = !bingo.cor;
+  if (bingo.cor) $('ajusteCor').value = bingo.cor;
+  $('ajusteCentro').value = bingo.centro ?? '';
   $('ajustes').showModal();
 };
+menus($('ajusteTema'), $('ajusteCentro'));
+$('ajusteCor').oninput = () => { $('ajusteCorDoTema').checked = false; };
 $('fecharAjustes').onclick = () => $('ajustes').close();
 $('formAjustes').onsubmit = async (ev) => {
   ev.preventDefault();
@@ -350,7 +360,8 @@ $('formAjustes').onsubmit = async (ev) => {
   try {
     const arquivo = $('ajusteLogo').files[0];
     const logo = $('semLogo').checked ? '' : arquivo ? await reduzirImagem(arquivo) : null;
-    await chamar('editar', { p_nome: $('ajusteNome').value, p_tema: $('ajusteTema').value, p_logo: logo });
+    await chamar('editar', { p_nome: $('ajusteNome').value, p_tema: $('ajusteTema').value, p_logo: logo,
+      p_cor: $('ajusteCorDoTema').checked ? '' : $('ajusteCor').value, p_centro: $('ajusteCentro').value });
     $('ajustes').close();
     mostrar();
   } catch (e) { $('erroAjustes').textContent = e.message; }

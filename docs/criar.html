@@ -29,9 +29,14 @@
         <input id="nome" maxlength="60" placeholder="Ano Novo da Família Silva" required>
       </label>
       <label class="campo">Tema
-        <select id="tema"><option value="natal">Natal</option>
-        <option value="anonovo">Ano Novo</option>
-        <option value="padrao">Padrão (sem festa)</option></select>
+        <select id="tema"></select>
+      </label>
+      <label class="campo">Cor principal
+        <input id="cor" type="color" value="#cf2329">
+      </label>
+      <label class="check"><input type="checkbox" id="corDoTema" checked> Usar a cor do tema</label>
+      <label class="campo">Símbolo do meio da cartela
+        <select id="centro"></select>
       </label>
       <label class="campo">Logo (opcional)
         <input id="logo" type="file" accept="image/png,image/jpeg,image/webp">
@@ -56,14 +61,18 @@
 
 <footer class="rodape">Feito com <span role="img" aria-label="amor">♥︎</span> por Vitória e Lucas</footer>
 <script type="module">
-import { $, copiar, linkJogo, linkPainel, reduzirImagem, rpc, vestir } from './comum.js';
+import { $, copiar, linkJogo, linkPainel, menus, reduzirImagem, rpc, vestir } from './comum.js';
 let logo = null;
-const previa = () => vestir($('tema').value, $('nome').value.trim() || 'Criar meu bingo', logo);
-$('tema').onchange = previa;
+menus($('tema'), $('centro'));
+const escolhas = () => ({ tema: $('tema').value, cor: $('corDoTema').checked ? '' : $('cor').value, centro: $('centro').value });
+const previa = () => vestir({ ...escolhas(), nome: $('nome').value.trim() || 'Criar meu bingo', logo });
+$('tema').onchange = $('centro').onchange = $('corDoTema').onchange = previa;
+$('cor').oninput = () => { $('corDoTema').checked = false; previa(); };
 $('logo').onchange = async () => {
   $('erro').textContent = '';
   try { logo = $('logo').files[0] ? await reduzirImagem($('logo').files[0]) : null; }
   catch (e) { logo = null; $('logo').value = ''; $('erro').textContent = e.message; }
+  previa();
 };
 $('form').onsubmit = async (ev) => {
   ev.preventDefault();
@@ -71,7 +80,8 @@ $('form').onsubmit = async (ev) => {
   botao.disabled = true;
   $('erro').textContent = '';
   try {
-    const s = await rpc('criar_bingo', { p_convite: $('convite').value, p_nome: $('nome').value, p_tema: $('tema').value, p_senha: $('senha').value, p_logo: logo });
+    const { tema, cor, centro } = escolhas();
+    const s = await rpc('criar_bingo', { p_convite: $('convite').value, p_nome: $('nome').value, p_tema: tema, p_senha: $('senha').value, p_logo: logo, p_cor: cor, p_centro: centro });
     localStorage.setItem(`senha:${s}`, $('senha').value);
     $('linkJogo').textContent = $('linkJogo').href = linkJogo(s);
     $('linkPainel').textContent = $('linkPainel').href = $('abrir').href = linkPainel(s);

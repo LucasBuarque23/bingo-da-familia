@@ -1,7 +1,9 @@
 import test, { before } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { criarBanco } from './banco.js';
 import { alertas, analisar, situacao, sortear } from './docs/ranking.js';
+import { TEMAS, corLegivel } from './docs/temas.js';
 
 let db, rpc, convite;
 const id = (i) => `jogador-de-teste-${i}`;
@@ -25,7 +27,7 @@ test('criar exige convite, senha, tema e imagem válidos', async () => {
   const base = { p_convite: convite, p_nome: 'A', p_tema: 'natal', p_senha: 'segredo1' };
   await assert.rejects(rpc('criar_bingo', { ...base, p_convite: 'ERRADO' }), /convite/);
   await assert.rejects(rpc('criar_bingo', { ...base, p_senha: '123' }), /6 caracteres/);
-  await assert.rejects(rpc('criar_bingo', { ...base, p_tema: 'pascoa' }), /tema/);
+  await assert.rejects(rpc('criar_bingo', { ...base, p_tema: 'inexistente' }), /tema/);
   await assert.rejects(rpc('criar_bingo', { ...base, p_nome: '  ' }), /nome/);
   await assert.rejects(rpc('criar_bingo', { ...base, p_logo: 'data:image/svg+xml;base64,AAAA' }), /imagem/);
   await assert.rejects(rpc('criar_bingo', { ...base, p_logo: 'javascript:alert(1)' }), /imagem/);
@@ -125,4 +127,35 @@ test('o sorteio não repete pedra, acaba nas 90 e não favorece nenhuma', () => 
   for (let i = 0; i < 90000; i++) vezes[sortear([])]++;
   // Esperado 1000 por pedra, desvio ~31: a folga de 200 só estoura se o sorteio for tendencioso.
   for (let n = 1; n <= 90; n++) assert.ok(Math.abs(vezes[n] - 1000) < 200, `pedra ${n}: ${vezes[n]}`);
+});
+
+test('todo tema é aceito pelo banco; cor e símbolo são guardados, conferidos e removíveis', async () => {
+  for (const [tema, t] of Object.entries(TEMAS)) {
+    assert.equal([...t.letras].length, 5, tema);
+    await novo('T', 'segredo1', tema);
+  }
+  const base = { p_convite: convite, p_nome: 'A', p_tema: 'junina', p_senha: 'segredo1' };
+  await assert.rejects(rpc('criar_bingo', { ...base, p_cor: 'red;}' }), /cor/);
+  await assert.rejects(rpc('criar_bingo', { ...base, p_centro: '<b>' }), /símbolo/);
+  await assert.rejects(rpc('criar_bingo', { ...base, p_centro: 'texto comprido' }), /símbolo/);
+  const s = await rpc('criar_bingo', { ...base, p_cor: '#123abc', p_centro: '👨‍👩‍👧‍👦' });
+  const ver = () => rpc('ver_bingo', { p_slug: s });
+  assert.deepEqual([(await ver()).cor, (await ver()).centro], ['#123abc', '👨‍👩‍👧‍👦']);
+  await rpc('editar', { ...com(s), p_nome: 'A', p_tema: 'natal' }); // página antiga, sem os campos novos
+  assert.equal((await ver()).cor, '#123abc');
+  await rpc('editar', { ...com(s), p_nome: 'A', p_tema: 'natal', p_cor: '', p_centro: '' });
+  assert.deepEqual([(await ver()).cor, (await ver()).centro], [null, null]);
+});
+
+test('cor clara é escurecida até o texto branco ser legível', () => {
+  assert.equal(corLegivel('#1f2a6b'), '#1f2a6b');
+  for (const clara of ['#ffffff', '#ffff00', '#7fffd4']) assert.notEqual(corLegivel(clara), clara);
+});
+
+test('o SQL pode rodar de novo por cima de um banco com dados', async () => {
+  const s = await novo('Antigo');
+  await db.exec('reset role');
+  await db.exec(await readFile(new URL('supabase.sql', import.meta.url), 'utf8'));
+  await db.exec('set role anon');
+  assert.equal((await rpc('ver_bingo', { p_slug: s })).nome, 'Antigo');
 });
